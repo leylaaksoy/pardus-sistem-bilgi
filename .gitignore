@@ -1,0 +1,6 @@
+# derlenmis dosyalar
+*.o
+bilgi
+# calisma sirasinda uretilenler
+loglar/*.log
+raporlar/*.txt
