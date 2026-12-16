@@ -9,6 +9,7 @@ int main(void)
        Adim 7'de alt komutlarla (./bilgi bellek, ./bilgi cpu) secilebilir olacak. */
     if (bellek_bilgisi_yazdir() != 0) hata = 1;
     if (cpu_bilgisi_yazdir() != 0)    hata = 1;
+    if (disk_bilgisi_yazdir("/") != 0) hata = 1;
 
     return hata;
 }
