@@ -16,4 +16,10 @@ int cpu_bilgisi_yazdir(void);
    dolulugunu yazdirir. Basarida 0, hatada 1 dondurur. */
 int disk_bilgisi_yazdir(const char *yol);
 
+
+/* /proc altindaki surec dizinlerini tarayip her surec icin
+   SUREC:pid:kullanici:durum:bellek_kb:cpu_ms:ad satiri yazdirir.
+   Basarida 0, hatada 1 dondurur. */
+int surec_listesi_yazdir(void);
+
 #endif

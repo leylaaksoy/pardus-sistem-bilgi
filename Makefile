@@ -3,7 +3,7 @@
 CC      = gcc
 CFLAGS  = -Wall -Wextra -std=gnu11 -O2
 HEDEF   = bilgi
-KAYNAKLAR = src/main.c src/bellek.c src/cpu.c src/disk.c
+KAYNAKLAR = src/main.c src/bellek.c src/cpu.c src/disk.c src/surec.c
 NESNELER  = $(KAYNAKLAR:.c=.o)
 
 # "make" yazilinca calisan ilk hedef
