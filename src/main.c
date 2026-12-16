@@ -3,5 +3,12 @@
 
 int main(void)
 {
-    return bellek_bilgisi_yazdir();
+    int hata = 0;
+
+    /* Gecici: simdilik tum bilgileri sirayla yazdiriyoruz.
+       Adim 7'de alt komutlarla (./bilgi bellek, ./bilgi cpu) secilebilir olacak. */
+    if (bellek_bilgisi_yazdir() != 0) hata = 1;
+    if (cpu_bilgisi_yazdir() != 0)    hata = 1;
+
+    return hata;
 }
