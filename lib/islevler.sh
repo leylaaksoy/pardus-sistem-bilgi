@@ -307,3 +307,79 @@ rapor_olustur() {
     log_yaz "BILGI" "Rapor oluşturuldu: $dosya"
     echo "$dosya"
 }
+
+
+# ------------------------------------------------------------------
+# Cron ile zamanlama
+# ------------------------------------------------------------------
+
+# Bu aracin crontab satirini digerlerinden ayirmak icin kullanilan isaret
+CRON_ISARETI="# pardus-sistem-bilgi-raporu"
+
+# Rapor uretme islevini crontab'a ekler. Zaten varsa yenisiyle degistirir.
+# Kullanim: cron_ekle ["dakika saat gun ay haftagunu"]
+cron_ekle() {
+    local zaman="${1:-$CRON_ZAMANI}"
+    local satir mevcut
+
+    bagimlilik_kontrol crontab || return 1
+
+    # Zaman 5 alandan olusmali (regex: bosluksuz parca + bosluk, 4 kez, + son parca)
+    if ! [[ "$zaman" =~ ^([^[:space:]]+[[:space:]]+){4}[^[:space:]]+$ ]]; then
+        hata_ver "Geçersiz cron zamanı: '$zaman' (5 alan olmalı, örnek: \"0 * * * *\")"
+        return 1
+    fi
+
+    satir="$zaman $PROJE_DIZINI/arac.sh --rapor > /dev/null 2>&1 $CRON_ISARETI"
+
+    # Mevcut crontab'dan bizim eski satirimizi cikar, digerlerini koru
+    mevcut=$(crontab -l 2>/dev/null | grep -v -F "$CRON_ISARETI")
+
+    if ! { [ -n "$mevcut" ] && printf '%s\n' "$mevcut"; printf '%s\n' "$satir"; } | crontab -; then
+        hata_ver "crontab güncellenemedi"
+        return 1
+    fi
+
+    if ! systemctl is-active --quiet cron 2>/dev/null; then
+        echo "UYARI: cron servisi çalışmıyor görünüyor, görev zamanında çalışmayabilir."
+        log_yaz "UYARI" "cron servisi aktif değil"
+    fi
+
+    log_yaz "BILGI" "Cron görevi eklendi: $zaman"
+    echo "Cron görevi eklendi: '$zaman' zamanında rapor oluşturulacak."
+}
+
+# Bu aracin cron gorevini kaldirir, diger cron gorevlerine dokunmaz.
+cron_kaldir() {
+    local kalan
+
+    bagimlilik_kontrol crontab || return 1
+
+    if ! crontab -l 2>/dev/null | grep -q -F "$CRON_ISARETI"; then
+        echo "Kaldırılacak cron görevi bulunamadı."
+        return 0
+    fi
+
+    kalan=$(crontab -l 2>/dev/null | grep -v -F "$CRON_ISARETI")
+
+    if [ -z "$kalan" ]; then
+        crontab -r                                # baska gorev yoksa crontab'i tamamen sil
+    else
+        printf '%s\n' "$kalan" | crontab -        # sadece bizim satirimiz silinir
+    fi || { hata_ver "crontab güncellenemedi"; return 1; }
+
+    log_yaz "BILGI" "Cron görevi kaldırıldı"
+    echo "Cron görevi kaldırıldı."
+}
+
+# Cron gorevinin ekli olup olmadigini gosterir.
+cron_durumu() {
+    local satir
+    satir=$(crontab -l 2>/dev/null | grep -F "$CRON_ISARETI")
+    if [ -n "$satir" ]; then
+        echo "Cron görevi EKLİ:"
+        echo "  $satir"
+    else
+        echo "Cron görevi ekli değil."
+    fi
+}

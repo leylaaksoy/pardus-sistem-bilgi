@@ -29,6 +29,9 @@ Bilgi (CLI kipi, pencere açmaz):
   --rapor                Tüm bilgileri raporlar/ dizinine tarihli dosya olarak kaydeder
 
 Diğer:
+  --cron-ekle ["zaman"]  Rapor işlevini cron'a ekler (varsayılan: arac.conf'taki CRON_ZAMANI)
+  --cron-kaldir          Cron görevini kaldırır
+  --cron-durum           Cron görevinin ekli olup olmadığını gösterir
   --kontrol              Ayarları ve bağımlılıkları gösterir
   --yardim, -h           Bu mesajı gösterir
 
@@ -76,6 +79,15 @@ case "$secenek" in
         else
             false
         fi
+        ;;
+    --cron-ekle)
+        cron_ekle "$1"
+        ;;
+    --cron-kaldir)
+        cron_kaldir
+        ;;
+    --cron-durum)
+        cron_durumu
         ;;
     --kontrol)
         echo "Ayar dosyası : ${ARAC_AYAR_DOSYASI:-$PROJE_DIZINI/arac.conf}"
