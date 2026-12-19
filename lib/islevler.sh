@@ -3,6 +3,11 @@
 # ortak fonksiyonlar. Bu dosya tek basina calistirilmaz; arac.sh tarafindan
 # "source" komutuyla yuklenir.
 
+
+# Sayilarda ondalik ayirac nokta olsun (Turkce ayarda virgul olur;
+# awk ve sort bu yuzden yanlis hesap yapabilir)
+export LC_NUMERIC=C
+
 # ------------------------------------------------------------------
 # Ayarlar
 # ------------------------------------------------------------------
@@ -148,4 +153,157 @@ baslangic_hazirligi() {
     c_programi_hazirla || return 1
     log_yaz "BILGI" "Araç başlatıldı (parametreler: ${*:-yok})"
     return 0
+}
+
+
+# ------------------------------------------------------------------
+# C ciktisini isleme
+# ------------------------------------------------------------------
+
+# ANAHTAR:deger satirlarindan istenen anahtarin degerini verir.
+# Deger ':' icerse bile (ornek: islemci modeli) tamami alinir.
+# Kullanim: deger_al ANAHTAR "$cikti"
+deger_al() {
+    printf '%s\n' "$2" | awk -F: -v anahtar="$1" '
+        $1 == anahtar { sub(/^[^:]*:/, ""); print; exit }'
+}
+
+# KB cinsinden sayiyi okunabilir hale getirir: 1048576 -> "1.0 GB"
+kb_cevir() {
+    awk -v kb="$1" 'BEGIN {
+        if (kb >= 1048576) printf "%.1f GB", kb / 1048576
+        else               printf "%.0f MB", kb / 1024
+    }'
+}
+
+# Deger esigi asiyorsa uyari yazar ve log dosyasina kaydeder.
+# Kullanim: esik_kontrol "Bellek" 85 80
+esik_kontrol() {
+    local ad="$1" deger="$2" esik="$3"
+    if [ "$deger" -ge "$esik" ]; then
+        echo "UYARI: $ad kullanımı %$deger, eşik değeri (%$esik) aşıldı!"
+        log_yaz "UYARI" "$ad kullanımı %$deger (eşik %$esik)"
+    fi
+}
+
+# ------------------------------------------------------------------
+# Ozetler (CLI, TUI ve GUI bu fonksiyonlari kullanir)
+# ------------------------------------------------------------------
+
+bellek_ozeti() {
+    local c toplam kullanilan yuzde swap_toplam swap_kullanilan
+    c=$(c_calistir bellek) || return 1
+
+    toplam=$(deger_al BELLEK_TOPLAM_KB "$c")
+    kullanilan=$(deger_al BELLEK_KULLANILAN_KB "$c")
+    yuzde=$(deger_al BELLEK_KULLANIM_YUZDE "$c")
+    swap_toplam=$(deger_al SWAP_TOPLAM_KB "$c")
+    swap_kullanilan=$(deger_al SWAP_KULLANILAN_KB "$c")
+
+    echo "=== BELLEK ==="
+    echo "Kullanılan : $(kb_cevir "$kullanilan") / $(kb_cevir "$toplam") (%$yuzde)"
+    echo "Swap       : $(kb_cevir "$swap_kullanilan") / $(kb_cevir "$swap_toplam")"
+    esik_kontrol "Bellek" "$yuzde" "$BELLEK_ESIK"
+}
+
+cpu_ozeti() {
+    local c kullanim
+    c=$(c_calistir cpu) || return 1
+    kullanim=$(deger_al CPU_KULLANIM_YUZDE "$c")
+
+    echo "=== İŞLEMCİ ==="
+    echo "Model      : $(deger_al CPU_MODEL "$c")"
+    echo "Çekirdek   : $(deger_al CPU_CEKIRDEK "$c")"
+    echo "Kullanım   : %$kullanim"
+    echo "Yük (1/5/15 dk): $(deger_al YUK_1DK "$c") / $(deger_al YUK_5DK "$c") / $(deger_al YUK_15DK "$c")"
+    echo "Açık kalma : $(deger_al CALISMA_SURESI "$c")"
+    esik_kontrol "İşlemci" "$kullanim" "$CPU_ESIK"
+}
+
+# Kullanim: disk_ozeti [yol]   (varsayilan: /)
+disk_ozeti() {
+    local yol="${1:-/}"
+    local c yuzde
+
+    if [ ! -e "$yol" ]; then
+        hata_ver "Böyle bir yol yok: $yol"
+        return 1
+    fi
+    c=$(c_calistir disk "$yol") || return 1
+    yuzde=$(deger_al DISK_KULLANIM_YUZDE "$c")
+
+    echo "=== DİSK ($yol) ==="
+    echo "Kullanılan : $(kb_cevir "$(deger_al DISK_KULLANILAN_KB "$c")") / $(kb_cevir "$(deger_al DISK_TOPLAM_KB "$c")") (%$yuzde)"
+    echo "Boş        : $(kb_cevir "$(deger_al DISK_BOS_KB "$c")")"
+    echo "Inode      : $(deger_al INODE_KULLANILAN "$c") / $(deger_al INODE_TOPLAM "$c") (%$(deger_al INODE_KULLANIM_YUZDE "$c"))"
+    esik_kontrol "Disk ($yol)" "$yuzde" "$DISK_ESIK"
+}
+
+# En cok kaynak kullanan surecleri tablo olarak verir.
+# Kullanim: surec_ozeti [bellek|cpu]   (varsayilan: bellek)
+surec_ozeti() {
+    local siralama="${1:-bellek}"
+    local sutun baslik ham
+
+    case "$siralama" in
+        bellek) sutun=5; baslik="BELLEK" ;;
+        cpu)    sutun=6; baslik="İŞLEMCİ SÜRESİ" ;;
+        *)
+            hata_ver "Geçersiz sıralama: '$siralama' (bellek veya cpu olmalı)"
+            return 1
+            ;;
+    esac
+
+    ham=$(c_calistir surec) || return 1
+
+    echo "=== EN ÇOK $baslik KULLANAN $SUREC_SAYISI SÜREÇ ==="
+    printf '%-7s %-10s %-5s %10s %10s  %s\n' "PID" "KULLANICI" "DURUM" "BELLEK" "CPU(sn)" "AD"
+
+    # Pipe zinciri: surec satirlarini sec -> sirala -> ilk N -> bicimlendir
+    printf '%s\n' "$ham" \
+        | grep -E '^SUREC:[0-9]+:' \
+        | sort -t: -k"$sutun" -nr \
+        | head -n "$SUREC_SAYISI" \
+        | awk -F: '{
+              ad = $7
+              for (i = 8; i <= NF; i++) ad = ad ":" $i   # adda ":" varsa birlestir
+              printf "%-7s %-10s %-5s %7.1f MB %10.1f  %s\n",
+                     $2, $3, $4, $5 / 1024, $6 / 1000, ad
+          }'
+
+    echo "Toplam süreç: $(deger_al SUREC_SAYISI "$ham")"
+}
+
+# ------------------------------------------------------------------
+# Rapor
+# ------------------------------------------------------------------
+
+# Tum ozetleri tarihli bir rapor dosyasina yazar, dosya yolunu ekrana verir.
+rapor_olustur() {
+    local zaman dosya
+    zaman=$(date '+%Y%m%d_%H%M%S')
+    dosya="$RAPOR_DIZINI/rapor_$zaman.txt"
+
+    {
+        echo "PARDUS SİSTEM BİLGİ RAPORU"
+        echo "Tarih      : $(date '+%d.%m.%Y %H:%M:%S')"
+        echo "Bilgisayar : $(hostname)"
+        echo "Kullanıcı  : $(whoami)"
+        echo
+        bellek_ozeti
+        echo
+        cpu_ozeti
+        echo
+        disk_ozeti /
+        echo
+        surec_ozeti bellek
+    } > "$dosya"
+
+    if [ ! -s "$dosya" ]; then
+        hata_ver "Rapor oluşturulamadı: $dosya"
+        return 1
+    fi
+
+    log_yaz "BILGI" "Rapor oluşturuldu: $dosya"
+    echo "$dosya"
 }

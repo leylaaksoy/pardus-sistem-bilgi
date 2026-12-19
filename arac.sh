@@ -17,6 +17,12 @@ source "$PROJE_DIZINI/lib/islevler.sh"
 baslangic_hazirligi "$@" || exit 1
 
 case "$1" in
+    --rapor)
+        rapor_dosyasi=$(rapor_olustur) || exit 1
+        cat "$rapor_dosyasi"
+        echo
+        echo "Rapor kaydedildi: $rapor_dosyasi"
+        ;;
     --kontrol)
         echo "Ayar dosyası   : ${ARAC_AYAR_DOSYASI:-$PROJE_DIZINI/arac.conf}"
         echo "Rapor dizini   : $RAPOR_DIZINI"
@@ -27,7 +33,7 @@ case "$1" in
         echo "Her şey hazır."
         ;;
     *)
-        echo "Kullanım: $0 --kontrol" >&2
+        echo "Kullanım: $0 --kontrol | --rapor" >&2
         exit 2
         ;;
 esac
