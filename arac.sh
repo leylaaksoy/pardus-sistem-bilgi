@@ -23,6 +23,7 @@ Kullanım: $ad <seçenek> [parametre]
 
 Arayüzler:
   --tui                  Terminal arayüzü (whiptail)
+  --gui                  Grafik arayüz (Zenity)
 Bilgi (CLI kipi, pencere açmaz):
   --bellek               Bellek ve swap kullanımı
   --cpu                  İşlemci modeli, kullanım, yük, açık kalma süresi
@@ -61,6 +62,16 @@ secenek="$1"
 shift   # secenegi listeden cikar; varsa parametresi artik $1 oldu
 
 case "$secenek" in
+    --gui)
+        if [ -z "$DISPLAY" ] && [ -z "$WAYLAND_DISPLAY" ]; then
+            hata_ver "GUI kipi için grafik oturum gerekli (DISPLAY tanımlı değil)"
+            exit 1
+        fi
+        bagimlilik_kontrol zenity || exit 1
+        # shellcheck source=lib/gui.sh
+        source "$PROJE_DIZINI/lib/gui.sh"
+        gui_baslat
+        ;;
     --tui)
         if [ ! -t 0 ] || [ ! -t 1 ]; then
             hata_ver "TUI kipi bir terminal içinde çalıştırılmalıdır"
