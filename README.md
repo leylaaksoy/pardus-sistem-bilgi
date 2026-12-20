@@ -7,7 +7,7 @@ Bellek, işlemci, disk ve süreç bilgilerini **C ile yazılmış bir programla*
 **GUI (Zenity)**, **TUI (whiptail)** ve **arayüzsüz CLI** kiplerinde gösteren, raporu **cron** ile zamanlanabilen bir
 sistem yönetim aracı. PARDUS 25 üzerinde geliştirilmiş ve test edilmiştir.
 
-🎬 **Tanıtım videosu:** VIDEO_LINKI_BURAYA
+🎬 **Tanıtım videosu:** https://youtu.be/pKi91doBB3U
 
 ---
 
