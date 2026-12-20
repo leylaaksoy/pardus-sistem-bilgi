@@ -21,6 +21,8 @@ Pardus Sistem Bilgi Aracı
 
 Kullanım: $ad <seçenek> [parametre]
 
+Arayüzler:
+  --tui                  Terminal arayüzü (whiptail)
 Bilgi (CLI kipi, pencere açmaz):
   --bellek               Bellek ve swap kullanımı
   --cpu                  İşlemci modeli, kullanım, yük, açık kalma süresi
@@ -59,6 +61,16 @@ secenek="$1"
 shift   # secenegi listeden cikar; varsa parametresi artik $1 oldu
 
 case "$secenek" in
+    --tui)
+        if [ ! -t 0 ] || [ ! -t 1 ]; then
+            hata_ver "TUI kipi bir terminal içinde çalıştırılmalıdır"
+            exit 1
+        fi
+        bagimlilik_kontrol whiptail || exit 1
+        # shellcheck source=lib/tui.sh
+        source "$PROJE_DIZINI/lib/tui.sh"
+        tui_baslat
+        ;;
     --bellek)
         bellek_ozeti
         ;;
@@ -72,13 +84,7 @@ case "$secenek" in
         surec_ozeti "${1:-bellek}"
         ;;
     --rapor)
-        if rapor_dosyasi=$(rapor_olustur); then
-            cat "$rapor_dosyasi"
-            echo
-            echo "Rapor kaydedildi: $rapor_dosyasi"
-        else
-            false
-        fi
+        rapor_olustur_ve_goster
         ;;
     --cron-ekle)
         cron_ekle "$1"

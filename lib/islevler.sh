@@ -309,6 +309,17 @@ rapor_olustur() {
 }
 
 
+# Rapor olusturur, icerigini ve kaydedildigi yeri ekrana yazar.
+# CLI, TUI ve GUI uc kip de bunu kullanir.
+rapor_olustur_ve_goster() {
+    local dosya
+    dosya=$(rapor_olustur) || return 1
+    cat "$dosya"
+    echo
+    echo "Rapor kaydedildi: $dosya"
+}
+
+
 # ------------------------------------------------------------------
 # Cron ile zamanlama
 # ------------------------------------------------------------------
